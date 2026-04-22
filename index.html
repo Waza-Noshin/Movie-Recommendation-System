@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movie Recommendation System</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: white;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: rgba(255,255,255,0.9);
+            margin-bottom: 40px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        .search-box {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        select {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            font-family: inherit;
+            cursor: pointer;
+        }
+
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .recommendations {
+            margin-top: 30px;
+        }
+
+        .rec-card {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 15px;
+            transition: transform 0.2s;
+        }
+
+        .rec-card:hover {
+            transform: translateX(5px);
+        }
+
+        .rec-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .rec-genre {
+            color: #667eea;
+            font-size: 0.9rem;
+            margin-bottom: 8px;
+        }
+
+        .rec-rating {
+            color: #ffc107;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .rec-similarity {
+            color: #4caf50;
+            font-size: 0.85rem;
+        }
+
+        .selected-movie {
+            background: #e3fcec;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .selected-movie h3 {
+            color: #4caf50;
+            margin-bottom: 5px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            display: none;
+        }
+
+        .error {
+            background: #fee2e2;
+            color: #f44336;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            display: none;
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 30px;
+            color: rgba(255,255,255,0.7);
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎬 Movie Recommendation System</h1>
+        <p class="subtitle">Find movies similar to your favorites</p>
+
+        <div class="card">
+            <div class="search-box">
+                <select id="movieSelect">
+                    <option value="">Select a movie...</option>
+                    {% for movie in movies %}
+                    <option value="{{ movie }}">{{ movie }}</option>
+                    {% endfor %}
+                </select>
+                <button onclick="getRecommendations()">🔍 Get Recommendations</button>
+            </div>
+
+            <div id="selectedMovie" class="selected-movie" style="display: none;">
+                <h3>📽️ You Selected</h3>
+                <p id="selectedTitle"></p>
+            </div>
+
+            <div id="loading" class="loading">
+                <p>Finding recommendations...</p>
+            </div>
+
+            <div id="error" class="error"></div>
+
+            <div id="recommendations" class="recommendations"></div>
+        </div>
+        <footer>Powered by TF-IDF + Cosine Similarity | Content-Based Filtering</footer>
+    </div>
+
+    <script>
+        async function getRecommendations() {
+            const select = document.getElementById('movieSelect');
+            const movie = select.value;
+            const recDiv = document.getElementById('recommendations');
+            const selectedDiv = document.getElementById('selectedMovie');
+            const loadingDiv = document.getElementById('loading');
+            const errorDiv = document.getElementById('error');
+
+            if (!movie) {
+                alert('Please select a movie');
+                return;
+            }
+
+            // Reset displays
+            recDiv.innerHTML = '';
+            errorDiv.style.display = 'none';
+            loadingDiv.style.display = 'block';
+            selectedDiv.style.display = 'block';
+            document.getElementById('selectedTitle').innerHTML = movie;
+
+            try {
+                const response = await fetch('/recommend', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ movie: movie })
+                });
+
+                const data = await response.json();
+
+                if (data.success && data.recommendations.length > 0) {
+                    let html = '<h3 style="margin-bottom: 20px;">🎯 You might also like:</h3>';
+                    
+                    data.recommendations.forEach(rec => {
+                        html += `
+                            <div class="rec-card">
+                                <div class="rec-title">${rec.title}</div>
+                                <div class="rec-genre">🎭 ${rec.genre}</div>
+                                <div class="rec-rating">⭐ Rating: ${rec.rating}/10</div>
+                                <div class="rec-similarity">📊 Match: ${rec.similarity}%</div>
+                            </div>
+                        `;
+                    });
+                    
+                    recDiv.innerHTML = html;
+                } else {
+                    errorDiv.innerHTML = data.error || 'No recommendations found';
+                    errorDiv.style.display = 'block';
+                }
+            } catch (error) {
+                errorDiv.innerHTML = 'Error: ' + error.message;
+                errorDiv.style.display = 'block';
+            } finally {
+                loadingDiv.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>
